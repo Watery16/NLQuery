@@ -1,39 +1,67 @@
 # NLQuery
 
-NLQuery is a course hackathon project that loads CSV files into SQLite and lets users query the data with either raw SQL or natural language. Natural language requests are translated to SQL by an LLM, then validated before execution.
+This is my EC530 hackathon project.
 
-## Architecture
+The main idea of this project is simple:
 
-The system is intentionally modular:
+- load CSV data into SQLite
+- let the user query the data
+- check the SQL before running it
 
-- `CLI`: handles user interaction only
-- `CSVIngestor`: loads CSV files and inserts rows manually into SQLite
-- `SchemaManager`: infers, reads, and compares table schemas
-- `LLMAdapter`: converts natural language into SQL
-- `SQLValidator`: blocks unsafe or invalid SQL
-- `QueryService`: orchestrates validation and execution
-- `SQLite`: stores ingested data and query results
+The user can query the data in two ways:
 
-Main query flow:
+- write SQL directly
+- ask a question in natural language
 
-`CLI -> QueryService -> LLMAdapter -> SQLValidator -> SQLite`
+## What This Project Does
 
-CSV ingestion flow:
+- reads CSV files
+- creates tables in SQLite
+- checks whether a table already exists
+- handles schema conflicts
+- runs safe SQL queries
+- supports natural language questions
 
-`CLI -> CSVIngestor -> SchemaManager -> SQLite`
+## Main Files
 
-## Features
+- `src/cli.py`
+  The command line interface.
 
-- CSV ingestion with manual row insertion
-- Schema inference for `TEXT`, `INTEGER`, and `REAL`
-- Schema conflict handling with `append`, `rename`, `overwrite`, and `skip`
-- SQL validation that only allows safe `SELECT` queries
-- Mock-based tests for the LLM adapter
-- Error logging to `error_log.txt`
+- `src/app.py`
+  The Streamlit GUI.
+
+- `src/csv_ingestor.py`
+  Reads CSV files and inserts the data into SQLite.
+
+- `src/schema_manager.py`
+  Infers schema and compares table structure.
+
+- `src/query_service.py`
+  Connects the query steps together.
+
+- `src/sql_validator.py`
+  Checks whether SQL is valid and safe.
+
+- `src/llm_adapter.py`
+  Turns a natural language question into candidate SQL.
+
+- `src/db.py`
+  Creates the database connection and metadata tables.
+
+## Project Structure
+
+```text
+nlquery/
+├── src/
+├── tests/
+├── .github/workflows/
+├── requirements.txt
+└── README.md
+```
 
 ## Setup
 
-Create and activate the virtual environment:
+Create and activate a virtual environment:
 
 ```bash
 python3 -m venv venv
@@ -46,11 +74,14 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Set your OpenAI key in `.env`:
+If you want to use natural language queries, create a `.env` file and add:
 
 ```env
-OPENAI_API_KEY=your_key_here
+DEEPSEEK_API_KEY=your_key_here
 ```
+
+This project uses DeepSeek as the default provider for natural language queries.
+If needed, it can still fall back to `OPENAI_API_KEY`.
 
 ## Run The CLI
 
@@ -58,46 +89,105 @@ OPENAI_API_KEY=your_key_here
 python -m src.cli
 ```
 
-## Run The GUI
-
-```bash
-pip install -r requirements.txt
-streamlit run src/app.py
-```
-
-The GUI adds:
-
-- CSV upload
-- raw SQL execution
-- natural language queries
-- loaded table list in the sidebar
-
-Supported commands:
+You can use commands like:
 
 - `load path/to/file.csv`
 - `tables`
 - `sql SELECT * FROM users`
-- natural language questions like `show all users older than 25`
+- a natural language question
 - `exit`
 
-## Run Tests
+## Run The GUI
+
+```bash
+streamlit run src/app.py
+```
+
+The GUI lets the user:
+
+- upload a CSV file
+- run raw SQL
+- ask a question
+- view loaded tables
+
+## Example CLI Run
+
+```bash
+python -m src.cli
+load tests/fixtures/sales.csv
+tables
+sql SELECT product, SUM(revenue) AS total_revenue FROM sales GROUP BY product;
+show total revenue by product
+```
+
+## Two Main Workflows
+
+### 1. CSV Ingestion
+
+- user loads a CSV file
+- the CSV is read with pandas
+- the schema is inferred
+- the system checks the existing table schema
+- the system decides whether to create, append, rename, overwrite, or skip
+- the rows are inserted into SQLite
+
+### 2. Query Processing
+
+- user enters a query
+- the system gets the current schema
+- the system gets SQL text
+- the SQL validator checks the SQL
+- if the SQL is valid, SQLite executes it
+- the result is returned to the user
+
+## SQL Validation
+
+The SQL validator is one of the most important parts of this project.
+
+It checks things like:
+
+- only `SELECT` queries are allowed
+- unknown tables are rejected
+- unknown columns are rejected
+- stacked statements are rejected
+- SQL comments are rejected
+
+This helps protect the database before a query is executed.
+
+## Testing
+
+I wrote tests for the main parts of the project:
+
+- schema manager
+- CSV ingestor
+- SQL validator
+- LLM adapter
+- query service
+
+Run the tests with:
 
 ```bash
 python -m pytest tests -v
 ```
 
-## Testing Strategy
+## Example Bug I Fixed
 
-- `test_schema_manager.py`: schema inference, schema reads, prompt formatting, compatibility checks
-- `test_csv_ingestor.py`: create, append, rename, overwrite, skip, metadata recording
-- `test_sql_validator.py`: safe `SELECT` behavior, unknown tables/columns, join validation, injection rejection
-- `test_llm_adapter.py`: prompt construction, markdown stripping, API error handling
-- `test_query_service.py`: orchestration, validator blocking, raw SQL path, LLM error handling
+At one point, the validator rejected any SQL statement that ended with a semicolon.
 
-## Design Notes
+That caused a problem because a valid query like this should be accepted:
 
-- The CLI never accesses the database directly.
-- LLM output is always treated as untrusted input.
-- The validator defines safe behavior; the LLM does not.
-- The project supports a two-step development path:
-  raw SQL first, then natural language through the LLM adapter.
+```sql
+SELECT product, SUM(revenue) AS total_revenue FROM sales GROUP BY product;
+```
+
+I changed the validator so it allows one trailing semicolon, but it still rejects unsafe multi-statement input like:
+
+```sql
+SELECT * FROM users; DROP TABLE users
+```
+
+## Limitation
+
+The validator is still simple. It checks query structure, but it is not a full SQL parser.
+
+That means some valid SQLite queries may still not be supported.

@@ -23,7 +23,8 @@ def schema():
 def make_adapter(mock_client):
     adapter = LLMAdapter.__new__(LLMAdapter)
     adapter.client = mock_client
-    adapter.model = "gpt-4o-mini"
+    adapter.model = "deepseek-chat"
+    adapter.base_url = "https://api.deepseek.com"
     adapter.max_tokens = 300
     adapter.temperature = 0.0
     return adapter

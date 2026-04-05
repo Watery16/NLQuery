@@ -49,7 +49,7 @@ def build_services(
     ingestor = CSVIngestor(conn, schema_manager, resolved_error_log_path)
     validator = SQLValidator(schema_manager.get_all_schemas())
 
-    api_key = os.getenv("OPENAI_API_KEY", "")
+    api_key = os.getenv("DEEPSEEK_API_KEY", "") or os.getenv("OPENAI_API_KEY", "")
     llm_adapter = LLMAdapter(api_key=api_key) if api_key else MissingLLMAdapter()
 
     query_service = QueryService(

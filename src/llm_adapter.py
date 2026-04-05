@@ -13,12 +13,14 @@ class LLMAdapter:
     def __init__(
         self,
         api_key: str,
-        model: str = "gpt-4o-mini",
+        model: str = "deepseek-chat",
+        base_url: str = "https://api.deepseek.com",
         max_tokens: int = 300,
         temperature: float = 0.0,
     ):
-        self.client = OpenAI(api_key=api_key)
+        self.client = OpenAI(api_key=api_key, base_url=base_url)
         self.model = model
+        self.base_url = base_url
         self.max_tokens = max_tokens
         self.temperature = temperature
 
@@ -32,7 +34,7 @@ class LLMAdapter:
                 temperature=self.temperature,
             )
         except OpenAIError as exc:
-            raise LLMError(f"OpenAI API call failed: {exc}") from exc
+            raise LLMError(f"API call failed: {exc}") from exc
 
         content = response.choices[0].message.content or ""
         return self._strip_markdown(content).strip()
